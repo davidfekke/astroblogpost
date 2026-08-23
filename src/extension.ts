@@ -1,17 +1,18 @@
+/// <reference types="node" />
 // The module 'vscode' contains the VS Code extensibility API
 // Import the module and reference it with the alias vscode in your code below
 import * as vscode from 'vscode';
-import * as fs from 'fs';
-import path from 'path';
+import * as fs from 'node:fs';
+import path from 'node:path';
 import { toKebabCase } from '@std/text';
-import { DallEAPIWrapper } from "@langchain/openai";
-import { PromptTemplate } from "@langchain/core/prompts";
+import OpenAI from "openai";
+import { createImageFile } from './openai-image.js';
 
 let statusBarItem: vscode.StatusBarItem;
 let blogfolder = 'src/content/blog';
 
-const imagePrompt = PromptTemplate.fromTemplate(`
-  To generate a creative header image using Dall-E based on your blog post's headline and body text, we can design a flexible prompt that incorporates key elements of your blog. Here's how you can structure your prompt, making it adaptable to any blog post by substituting your specific headlines and text:
+const imagePrompt = `
+  To generate a creative header image using Image Generation based on your blog post's headline and body text, we can design a flexible prompt that incorporates key elements of your blog. Here's how you can structure your prompt, making it adaptable to any blog post by substituting your specific headlines and text:
   
   ### Dall-E Prompt Template
   
@@ -22,7 +23,7 @@ const imagePrompt = PromptTemplate.fromTemplate(`
   **Mood or Atmosphere of the Image**: Inspiring and uplifting, showcasing harmony between urban life and nature
   
   Make sure to not include the Title of the Blog Post in the image. The image should be a visual representation of the blog post's content and theme.
-`);
+`;
 
 function createDate(): string {
   return new Date().toISOString().split('T')[0];
@@ -49,12 +50,6 @@ function createMarkdownFile(mdp: string, frontmatter: string): void {
 	}
 }
 
-async function createImageFile(folderPath: string, coverImage: string, imageUrl: string) {
-	const arrayBuf = await fetch(imageUrl).then(res => res.arrayBuffer());
-	const imagePath = path.join(folderPath, coverImage);
-	await fs.promises.writeFile(imagePath, Buffer.from(arrayBuf));
-}
-
 async function createMarkdownFolder(input: string) {
 	statusBarItem = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 100);
 	statusBarItem.text = "Generating Blog Post...";
@@ -70,29 +65,29 @@ async function createMarkdownFolder(input: string) {
 
 	if (allWorkspaceolders.length > 0) {
 		const myConfig = vscode.workspace.getConfiguration('astroblogpost');
-		const subfolder = myConfig.blogSourcePath || blogfolder;
-		const openAIAPIKey = myConfig.openAIAPIKey || process.env.OPENAI_API_KEY;
+		const subfolder = myConfig.get<string>('blogSourcePath') || blogfolder;
+		const openAIAPIKey = myConfig.get<string>('OpenAIAPIKey') || process.env.OPENAI_API_KEY;
 		const currDate = createDate();
 		const title = input || 'Your Title Here';
 		const folderPath = path.join(allWorkspaceolders[0], subfolder, currDate);
 		console.log(folderPath);
 		let markdownFilename = 'index.md';
 		let coverImage = 'unnamed.png';
+		await fs.promises.mkdir(folderPath, { recursive: true });
 	
-		const tool = new DallEAPIWrapper({
-      n: 1, // Default
-      modelName: "dall-e-3", // Default
-      openAIApiKey: openAIAPIKey, 
-      size: "1792x1024"
-  	});
-
-		const prompt = await imagePrompt.format({ headline: title });
-		const imageURL = await tool.invoke(prompt);
-
-		if (!fs.existsSync(folderPath)) {
-			fs.mkdirSync(folderPath);
+		const openai = new OpenAI({ apiKey: openAIAPIKey });
+		const prompt = imagePrompt.replace('{headline}', title);
+		const image = await openai.images.generate({
+			model: 'chatgpt-image-latest',
+			prompt,
+			n: 1,
+			size: '1536x1024',
+		});
+		const generatedImage = image.data?.[0];
+		if (!generatedImage?.url && !generatedImage?.b64_json) {
+			throw new Error('OpenAI did not return image data.');
 		}
-		
+
 		if (title !== 'Your Title Here') {
 			markdownFilename = toKebabCase(title) + '.md';
 		}
@@ -101,7 +96,7 @@ async function createMarkdownFolder(input: string) {
 		const frontmatter = createFrontMatter(title, coverImage);
 		const markdownPath = path.join(folderPath, markdownFilename);
 		createMarkdownFile(markdownPath, frontmatter);
-		createImageFile(folderPath, coverImage, imageURL);
+		await createImageFile(folderPath, coverImage, generatedImage);
 		statusBarItem.hide();
 		vscode.window.showInformationMessage(`Created a COOL post astroblogpost at ${markdownFilename} in ${subfolder}`);
 	} else {
@@ -113,11 +108,14 @@ function startInputProcess() {
 	vscode.window.showInputBox({
 		value: '',
 		placeHolder: 'Enter Your Title Here'
-	}).then((result: string | undefined) => { 
+	}).then(async (result: string | undefined) => {
 		try {
-			createMarkdownFolder(result || 'Your Title Here');
+			await createMarkdownFolder(result || 'Your Title Here');
 		} catch (err) {
-			console.log(err);
+			console.error(err);
+			const message = err instanceof Error ? err.message : String(err);
+			vscode.window.showErrorMessage(`Unable to create blog post: ${message}`);
+			statusBarItem?.hide();
 		}
 	});
 }
