@@ -14,13 +14,13 @@ let blogfolder = 'src/content/blog';
 const imagePrompt = `
   To generate a creative header image using Image Generation based on your blog post's headline and body text, we can design a flexible prompt that incorporates key elements of your blog. Here's how you can structure your prompt, making it adaptable to any blog post by substituting your specific headlines and text:
   
-  ### Dall-E Prompt Template
+  ### OpenAI Image GenerationPrompt Template
   
   **Title of the Blog Post**: {headline}
   
-  **Preferred Color Scheme and Art Style**: Bright and vibrant colors to emphasize growth and sustainability; a blend of digital art and watercolor styles for a modern yet organic feel
+  **Preferred Color Scheme and Art Style**: Bright and vibrant colors to emphasize growth and sustainability; a blend of digital art and abstract styles for a modern yet organic feel.
   
-  **Mood or Atmosphere of the Image**: Inspiring and uplifting, showcasing harmony between urban life and nature
+  **Mood or Atmosphere of the Image**: Inspiring and uplifting, showcasing harmony between urban life and a science fiction like future.
   
   Make sure to not include the Title of the Blog Post in the image. The image should be a visual representation of the blog post's content and theme.
 `;
