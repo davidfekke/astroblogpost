@@ -49,7 +49,7 @@ suite('Extension Test Suite', () => {
 		const folderPath = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'astroblogpost-'));
 		try {
 			const response = await new OpenAI({ apiKey }).images.generate({
-				model: 'chatgpt-image-latest',
+				model: 'gpt-image-2.6-flare',
 				prompt: 'A simple blue circle on a white background',
 				n: 1,
 				size: '1024x1024',

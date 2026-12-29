@@ -78,7 +78,7 @@ async function createMarkdownFolder(input: string) {
 		const openai = new OpenAI({ apiKey: openAIAPIKey });
 		const prompt = imagePrompt.replace('{headline}', title);
 		const image = await openai.images.generate({
-			model: 'chatgpt-image-latest',
+			model: 'gpt-image-2.6-flare',
 			prompt,
 			n: 1,
 			size: '1536x1024',
